@@ -1,4 +1,4 @@
-import { Building2, Home, PlusCircle, Shield, Store } from 'lucide-react'
+import { Building2, CalendarDays, Home, PlusCircle, Shield, Store } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 
@@ -24,7 +24,14 @@ export function Sidebar() {
   const hasCompany = (user?.companyIds?.length ?? 0) > 0
   const isAdmin = (user?.roles ?? []).includes('PLATFORM_ADMIN')
 
+  const roles = user?.roles ?? []
+  const canSeeSchedule =
+    roles.includes('CLIENT') || roles.includes('STAFF') || roles.includes('BUSINESS_OWNER')
+
   const mainItems: NavItem[] = [{ to: '/', label: 'Начало', icon: Home, end: true }]
+  if (isAuthenticated && canSeeSchedule) {
+    mainItems.push({ to: '/appointments', label: 'Часове', icon: CalendarDays })
+  }
 
   const businessItems: NavItem[] = []
   if (isAuthenticated && hasCompany) {
