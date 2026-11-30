@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
-import { getSchedule, type ScheduleItemResponse, type ScheduleView } from '../api/booking'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { createReview, getSchedule, type ScheduleItemResponse, type ScheduleView, type SalonScheduleResponse } from '../api/booking'
 import { ApiError } from '../api/http'
 import { useAuth } from '../auth/AuthContext'
 import { formatEuro } from '../lib/formatEuro'
@@ -57,18 +58,80 @@ function payableTotal(items: ScheduleItemResponse[]): number {
   }, 0)
 }
 
+function VisitRating({ item, accessToken }: { item: ScheduleItemResponse; accessToken: string }) {
+  const queryClient = useQueryClient()
+  const [rating, setRating] = useState(0)
+  const [comment, setComment] = useState('')
+  const mutation = useMutation({
+    mutationFn: () => createReview(accessToken, item.id, {
+      rating,
+      comment: comment.trim() || undefined,
+    }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['schedule'] }),
+  })
+
+  if (item.myRating != null) {
+    return <p className="mt-2 text-sm font-medium text-ink">Оценка: {item.myRating} от 5</p>
+  }
+  if (!item.canRate) return null
+
+  return (
+    <form
+      className="mt-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        mutation.mutate()
+      }}
+    >
+      <div className="flex gap-1">
+        {[1, 2, 3, 4, 5].map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-label={`${value} от 5`}
+            aria-pressed={rating === value}
+            onClick={() => setRating(value)}
+            className={`h-8 w-8 rounded-full text-sm font-semibold ${rating === value ? 'bg-brand text-white' : 'bg-white/80 text-ink'}`}
+          >
+            {value}
+          </button>
+        ))}
+      </div>
+      <textarea
+        value={comment}
+        maxLength={2000}
+        onChange={(event) => setComment(event.target.value)}
+        placeholder="Коментар (по желание)"
+        className="mt-2 w-full rounded-xl bg-white/70 px-3 py-2 text-sm text-ink"
+      />
+      <button
+        type="submit"
+        disabled={rating < 1 || mutation.isPending}
+        className="mt-2 rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+      >
+        Оцени
+      </button>
+      {mutation.error instanceof ApiError && (
+        <p className="mt-2 text-sm text-danger">{mutation.error.message}</p>
+      )}
+    </form>
+  )
+}
+
 function AppointmentList({
   title,
   sumLabel,
   items,
   view,
   empty,
+  accessToken,
 }: {
   title: string
   sumLabel: string
   items: ScheduleItemResponse[]
   view: ScheduleView
   empty: string
+  accessToken: string | null
 }) {
   return (
     <section>
@@ -101,6 +164,7 @@ function AppointmentList({
                   <p className="mt-2 text-sm font-medium text-ink">{formatEuro(item.priceSnapshot)} €</p>
                 </div>
               </div>
+              {accessToken && <VisitRating item={item} accessToken={accessToken} />}
             </li>
           ))}
         </ul>
@@ -119,6 +183,7 @@ export function AppointmentsPage() {
 
   const view = query.data?.view
   const salons = query.data?.salons ?? []
+  const visits = query.data?.visits ?? []
   const errorMessage =
     query.error instanceof ApiError ? query.error.message : query.isError ? 'Неуспешно зареждане на часовете.' : null
 
@@ -166,6 +231,7 @@ export function AppointmentsPage() {
                     items={salon.upcoming}
                     view={view}
                     empty="Няма предстоящи часове."
+                    accessToken={accessToken}
                   />
                   <AppointmentList
                     title="Минали"
@@ -173,12 +239,56 @@ export function AppointmentsPage() {
                     items={salon.past}
                     view={view}
                     empty="Няма минали часове."
+                    accessToken={accessToken}
                   />
                 </div>
               </section>
             )
           })}
+        {view && view !== 'CLIENT' && visits.length > 0 && (
+          <VisitsSection visits={visits} accessToken={accessToken} />
+        )}
       </div>
     </main>
+  )
+}
+
+function VisitsSection({
+  visits,
+  accessToken,
+}: {
+  visits: SalonScheduleResponse[]
+  accessToken: string | null
+}) {
+  return (
+    <div className="mt-2 flex flex-col gap-5">
+      <h2 className="text-2xl font-bold text-ink">Посещения като клиент</h2>
+      {visits.map((salon) => (
+        <section key={`visit-${salon.salonId}`} className="glass rounded-3xl p-5 sm:p-6">
+          <header className="mb-5">
+            <h3 className="text-xl font-semibold text-ink">{salon.salonName}</h3>
+            {salon.cityName && <p className="mt-1 text-sm text-ink-secondary">{salon.cityName}</p>}
+          </header>
+          <div className="grid gap-6 md:grid-cols-2">
+            <AppointmentList
+              title="Предстоящи"
+              sumLabel="предстоящи плащания"
+              items={salon.upcoming}
+              view="CLIENT"
+              empty="Няма предстоящи часове."
+              accessToken={accessToken}
+            />
+            <AppointmentList
+              title="Минали"
+              sumLabel="общо дадено"
+              items={salon.past}
+              view="CLIENT"
+              empty="Няма минали часове."
+              accessToken={accessToken}
+            />
+          </div>
+        </section>
+      ))}
+    </div>
   )
 }
