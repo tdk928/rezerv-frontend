@@ -62,6 +62,8 @@ export interface ScheduleItemResponse {
   staffName: string
   clientUserId: number
   clientName: string
+  myRating?: number | null
+  canRate?: boolean
 }
 
 export interface SalonScheduleResponse {
@@ -76,10 +78,19 @@ export interface SalonScheduleResponse {
 export interface ScheduleResponse {
   view: ScheduleView
   salons: SalonScheduleResponse[]
+  visits?: SalonScheduleResponse[]
 }
 
 export function getSchedule(accessToken: string): Promise<ScheduleResponse> {
   return getAuth<ScheduleResponse>('/bookings/schedule', accessToken)
+}
+
+export function createReview(
+  accessToken: string,
+  appointmentId: number,
+  body: { rating: number; comment?: string },
+): Promise<{ id: number; appointmentId: number; rating: number; comment: string | null }> {
+  return postAuth(`/bookings/appointments/${appointmentId}/review`, body, accessToken)
 }
 
 export function createAppointment(
