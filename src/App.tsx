@@ -3,6 +3,7 @@ import { Layout } from './components/Layout'
 import { RequireAuth } from './components/RequireAuth'
 import { RequireRole } from './components/RequireRole'
 import { AdminCompaniesPage } from './pages/AdminCompaniesPage'
+import { AppointmentsPage } from './pages/AppointmentsPage'
 import { BusinessOnboardingPage } from './pages/BusinessOnboardingPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
@@ -25,6 +26,14 @@ export function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/status" element={<StatusPage />} />
+        <Route
+          path="/appointments"
+          element={
+            <RequireAuth>
+              <AppointmentsPage />
+            </RequireAuth>
+          }
+        />
         <Route
           path="/business/onboarding"
           element={
